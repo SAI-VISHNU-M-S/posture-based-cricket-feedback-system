@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cricket Posture AI | Assessment</title>
+    <style>
+        :root { --primary: #1a73e8; --danger: #d93025; --success: #1e8e3e; }
+        body { font-family: 'Google Sans', Arial, sans-serif; background: #0f172a; color: #fff; margin: 0; padding: 40px; }
+        .app-card { background: white; color: #202124; max-width: 800px; margin: auto; padding: 30px; border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,0.5); }
+        .upload-zone { border: 2px dashed #dadce0; padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 25px; }
+        #videoPlayer { width: 100%; border-radius: 8px; margin-top: 20px; display: none; border: 4px solid #000; }
+        .beautified-data { display: none; text-align: left; margin-top: 25px; }
+        .metric-row { display: flex; gap: 20px; margin-bottom: 20px; }
+        .metric-card { flex: 1; background: #f8f9fa; padding: 15px; border-radius: 8px; border-left: 5px solid var(--primary); }
+        .feedback-card { background: #fce8e6; padding: 20px; border-radius: 8px; border-left: 5px solid var(--danger); }
+        .feedback-item { color: #a50e0e; font-weight: 600; margin-bottom: 8px; list-style-type: '⚡ '; }
+        button { background: var(--primary); color: white; border: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="app-card">
+    <h1 style="margin-top:0">🏏 Posture Assessment</h1>
+    <div class="upload-zone">
+        <input type="file" id="videoInput" accept="video/*"><br><br>
+        <button onclick="analyze()">Start Technique Analysis</button>
+    </div>
+
+    <p id="status" style="color: var(--primary); font-weight: bold;"></p>
+    <video id="videoPlayer" controls></video>
+
+    <div id="uiResults" class="beautified-data">
+        <h2 id="shotType" style="color: var(--primary);">Detecting...</h2>
+        
+        <div class="metric-row">
+            <div class="metric-card">
+                <small>AVG ELBOW ANGLE</small>
+                <div id="uiAngle" style="font-size: 1.5rem; font-weight: 800;">0°</div>
+            </div>
+            <div class="metric-card">
+                <small>FRAMES ANALYZED</small>
+                <div id="uiFrames" style="font-size: 1.5rem; font-weight: 800;">0</div>
+            </div>
+        </div>
+
+        <div class="feedback-card">
+            <h3 style="margin-top:0; font-size: 0.9rem;">COACHING CORRECTIONS</h3>
+            <ul id="uiFeedback" style="padding-left: 20px;"></ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function analyze() {
+        const input = document.getElementById('videoInput');
+        const status = document.getElementById('status');
+        if (!input.files[0]) return alert("Select a video!");
+
+        const fd = new FormData();
+        fd.append("video", input.files[0]);
+        status.innerText = "Processing video skeleton...";
+
+        try {
+            const res = await fetch("http://127.0.0.1:8001/analyze", { method: "POST", body: fd });
+            const data = await res.json();
+
+            status.innerText = "Analysis Complete!";
+            document.getElementById('shotType').innerText = data.shot_type;
+            document.getElementById('uiAngle').innerText = data.metrics.average_elbow_angle + "°";
+            document.getElementById('uiFrames').innerText = data.metrics.total_frames_analyzed;
+            
+            const list = document.getElementById('uiFeedback');
+            list.innerHTML = "";
+            data.metrics.corrections.forEach(c => {
+                const li = document.createElement('li');
+                li.className = "feedback-item";
+                li.innerText = c;
+                list.appendChild(li);
+            });
+
+            const player = document.getElementById('videoPlayer');
+            player.src = `http://127.0.0.1:8001/${data.video_url}`;
+            player.style.display = "block";
+            document.getElementById('uiResults').style.display = "block";
+        } catch (e) {
+            status.innerText = "Error: Backend unreachable.";
+        }
+    }
+</script>
+</body>
+</html>
